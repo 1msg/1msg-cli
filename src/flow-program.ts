@@ -15,7 +15,7 @@ import {
   handleFlowIdOp,
   handleFlowList,
   handleFlowMetadata,
-} from './rest';
+} from './rest-flows';
 
 /** Register the flow lifecycle command family and its shared account scoping without executing handlers. */
 export function registerFlowCommands(program: Command, ctx: CliContext): void {

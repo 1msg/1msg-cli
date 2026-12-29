@@ -1,6 +1,6 @@
 import { API_OPERATIONS } from '../api-operations.generated';
-import { OPERATION_COMMANDS, SKIPPED_OPERATION_IDS } from '../commands';
 import { readContractInput } from './contract-inputs';
+import { OPERATION_COMMANDS, SKIPPED_OPERATION_IDS } from './operation-map';
 
 /** Collect unique declared operations so the CLI coverage test detects missing command bindings. */
 function operationIdsFromSpec(yaml: string): string[] {

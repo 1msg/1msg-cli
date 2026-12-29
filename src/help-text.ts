@@ -84,10 +84,15 @@ const BASE_HELP: Record<string, string> = {
     'USAGE\n  1msg status [flags]\n  1msg channel status [flags]\n\nPrints connection status (typically `connected` when the number can send),\naccountStatus, and mm_lite_available.\n\nEXAMPLES\n  $ 1msg status\n  $ 1msg status --json\n  $ 1msg -c acme-test status\n\nCOLUMNS (human)\n  key-value: status, accountStatus, mm_lite_available\n',
 };
 
-export const HELP_TEXT: Record<string, string> = { ...BASE_HELP, ...PLATFORM_HELP };
+const HELP_TEXT: Record<string, string> = { ...BASE_HELP, ...PLATFORM_HELP };
 
 /** Return the help page for one command path, or undefined when none exists. */
 export function helpFor(path: string): string | undefined {
   if (!path || path === 'root') return HELP_TEXT.root;
   return HELP_TEXT[path] ?? API_HELP[path];
+}
+
+/** List frozen help keys so contract tests can compare every page without importing the map. */
+export function helpKeys(): string[] {
+  return Object.keys(HELP_TEXT);
 }

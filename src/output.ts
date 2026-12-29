@@ -25,7 +25,8 @@ function red(text: string, enable: boolean): string {
   return enable ? `\u001b[31m${text}\u001b[0m` : text;
 }
 
-export function sanitizeForOutput(value: unknown): unknown {
+/** Drop token fields from a value before it is printed as JSON. */
+function sanitizeForOutput(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sanitizeForOutput);
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
@@ -163,7 +164,7 @@ function flattenPhone(value: unknown): unknown {
 }
 
 /** Normalize GET /me bodies (envelope, phone object, websites[]) into kv fields. */
-export function normalizeMe(body: unknown): Record<string, unknown> {
+function normalizeMe(body: unknown): Record<string, unknown> {
   if (body === undefined || body === null) return {};
   if (typeof body === 'string' || typeof body === 'number' || typeof body === 'boolean') {
     return { phone: String(body) };

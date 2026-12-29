@@ -64,16 +64,3 @@ export function parsePhone(to: string): number {
   if (!Number.isSafeInteger(n)) usage('invalid --to: phone number out of range');
   return n;
 }
-
-export function mergeDest(
-  body: Record<string, unknown>,
-  dest: DestFields | { phone?: string | number; chatId?: string; quotedMsgId?: string },
-): Record<string, unknown> {
-  const out = { ...body };
-  if (dest.phone !== undefined && out.phone === undefined) out.phone = dest.phone;
-  if (dest.chatId && out.chatId === undefined) out.chatId = dest.chatId;
-  if ('quotedMsgId' in dest && dest.quotedMsgId && out.quotedMsgId === undefined) {
-    out.quotedMsgId = dest.quotedMsgId;
-  }
-  return out;
-}

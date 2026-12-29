@@ -6,13 +6,14 @@ import { COMPLETION_COMMANDS } from './commands';
 import { channelNames, loadConfig } from './config';
 import { cacheFilePath } from './paths';
 
-export interface CompletionCache {
+interface CompletionCache {
   updated_at: string;
   channel: string;
   templates: string[];
 }
 
-export function loadCompletionCache(ctx: CliContext): CompletionCache | null {
+/** Read the local template-name cache, or return null when it is missing or invalid. */
+function loadCompletionCache(ctx: CliContext): CompletionCache | null {
   const filePath = cacheFilePath(ctx);
   if (!ctx.fs.existsSync(filePath)) return null;
   try {

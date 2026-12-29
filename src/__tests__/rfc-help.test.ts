@@ -1,4 +1,4 @@
-import { HELP_TEXT } from '../help-text';
+import { helpFor, helpKeys } from '../help-text';
 import { readContractInput } from './contract-inputs';
 
 /** Normalize line endings and terminal newlines without relaxing any flag or help wording. */
@@ -75,8 +75,8 @@ describe('help text stays aligned with RFC', () => {
     const pages = rfcHelpPages(md);
     expect(pages.size).toBeGreaterThan(20);
     const assigned = new Set(pages.values());
-    for (const [key, text] of Object.entries(HELP_TEXT)) {
-      const frozen = normalizeHelp(text);
+    for (const key of helpKeys()) {
+      const frozen = normalizeHelp(helpFor(key) ?? '');
       const rfc = pages.get(key);
       if (rfc !== undefined) {
         expect({ key, out: frozen }).toEqual({ key, out: rfc });
@@ -88,7 +88,7 @@ describe('help text stays aligned with RFC', () => {
       }
     }
     for (const key of pages.keys()) {
-      expect({ key, inHelpText: HELP_TEXT[key] !== undefined }).toEqual({
+      expect({ key, inHelpText: helpFor(key) !== undefined }).toEqual({
         key,
         inHelpText: true,
       });

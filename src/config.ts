@@ -6,7 +6,7 @@ import type { CliContext } from './context';
 import { NotConfiguredError, UsageError } from './errors';
 import { configFilePath } from './paths';
 
-export interface ChannelBlock {
+interface ChannelBlock {
   base_url?: string;
   instance_id?: string;
   token?: string;
@@ -77,11 +77,13 @@ function readEnv(ctx: CliContext, name: string, aliases: string[] = []): string 
   return undefined;
 }
 
-export function envChannel(ctx: CliContext): string | undefined {
+/** Read the channel name from the environment aliases used by the CLI. */
+function envChannel(ctx: CliContext): string | undefined {
   return readEnv(ctx, 'ONE_MSG_CHANNEL');
 }
 
-export function envBaseUrl(ctx: CliContext): string | undefined {
+/** Read the API root from the environment aliases used by the CLI. */
+function envBaseUrl(ctx: CliContext): string | undefined {
   return readEnv(ctx, 'ONE_MSG_BASE_URL', [
     'CHAT_API_BASE_URL',
     'CHAT_API_ROOT_URL',
