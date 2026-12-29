@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { stringify } from 'yaml';
 
+import { OPERATION_COMMANDS } from '../commands';
 import { configFilePath } from '../paths';
 import { runCli } from '../run';
 import { createRecordingClient, makeCtx } from './helpers';
-import { OPERATION_COMMANDS } from './operation-map';
 
 type Case = {
   argv: string[];
