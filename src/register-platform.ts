@@ -54,12 +54,31 @@ function addArguments(command: Command, names: readonly string[]): void {
   for (const name of names) command.argument(`[${name}]`);
 }
 
+/** Published 2.0.4 types omit upload and textResponse; 2.1.0 adds both flags. */
+type PlatformTransfer = PlatformOperation & {
+  upload?: boolean;
+  textResponse?: boolean;
+};
+
+/** Treat a binary body as an upload when the installed SDK has not marked the operation yet. */
+function isUpload(operation: PlatformOperation): boolean {
+  const transfer = operation as PlatformTransfer;
+  return (
+    Boolean(transfer.upload) || operation.body.some((field) => field.schema.format === 'binary')
+  );
+}
+
+/** Print a raw body when the SDK marks the operation, or when the response is already text. */
+function isTextResponse(operation: PlatformOperation, result: unknown): boolean {
+  return Boolean((operation as PlatformTransfer).textResponse) || typeof result === 'string';
+}
+
 /** Declare query and body flags. File bodies use --from-file only. */
 function addFlags(command: Command, operation: PlatformOperation): void {
   if (operation.body.length || operation.cliBody === 'file') {
     command.option('--from-file <path>');
   }
-  if (operation.upload || operation.cliBody === 'file') {
+  if (isUpload(operation) || operation.cliBody === 'file') {
     for (const field of operation.query) addField(command, field);
     return;
   }
@@ -155,7 +174,7 @@ async function bodyFrom(
   operation: PlatformOperation,
 ): Promise<unknown> {
   const file = text(opts.fromFile);
-  if (operation.upload) return uploadFrom(ctx, file, operation);
+  if (isUpload(operation)) return uploadFrom(ctx, file, operation);
   if (file) return readJson(ctx, file);
   if (operation.cliBody === 'file') {
     if (operation.bodyRequired) throw new UsageError('pass --from-file <path>');
@@ -206,7 +225,7 @@ async function runPlatform(
   try {
     const input = await callInput(ctx, command, operation);
     const result = await client.call(operation.operationId, input);
-    if (operation.textResponse && typeof result === 'string' && !global.json) {
+    if (isTextResponse(operation, result) && typeof result === 'string' && !global.json) {
       ctx.stdout.write(result.endsWith('\n') ? result : `${result}\n`);
       return;
     }

@@ -401,6 +401,7 @@ COMMANDS
   react                Send or remove a reaction
   location             Send a location pin
   location-request     Ask the user to share location
+  contact-info         Ask the user to share a phone number
   contact              Send a contact card
   buttons              Interactive reply buttons (max 3)
   menu                 Interactive list message (WhatsApp list)
@@ -413,13 +414,14 @@ COMMANDS
   sticker              Sticker
   flow                 Send a Flow message
 
-SEND FORMATS (all 17 public send* operations)
+SEND FORMATS (all 18 public send* operations)
   send --text                POST /sendMessage
   send --file|--media-id     POST /sendFile (url, data URI, mediaId, --voice)
   template send              POST /sendTemplate (Cloud API components, MM Lite)
   react                      POST /sendReaction
   location                   POST /sendLocation
   location-request           POST /sendLocationRequest
+  contact-info               POST /sendContactInfo
   contact                    POST /sendContact
   buttons                    POST /sendButton
   menu                       POST /sendList
@@ -535,6 +537,20 @@ FLAGS
 
 EXAMPLES
   $ 1msg message location-request --to 12020721369 --text "Share your location"
+```
+
+#### `1msg message contact-info --help`
+
+```
+USAGE
+  1msg message contact-info [flags]
+
+FLAGS
+      --to / --chat-id / --quote
+      --text <body>              Prompt above the share button
+
+EXAMPLES
+  $ 1msg message contact-info --to 12020721369 --text "Share your phone number"
 ```
 
 #### `1msg message contact --help`
@@ -1441,18 +1457,22 @@ USAGE
 COMMANDS
   analytics
   complete
+  cost
   create
   get
   list
   pause
   preview
   resume
+  retry-failed
   schedule
   segments
   send
+  stoplist
   test
   unschedule
   update
+  validate-variables
 
 These commands use the platform API key, not the WhatsApp channel token.
 Set ONE_MSG_PLATFORM_KEY or pass --api-key. The default host is
@@ -1485,7 +1505,10 @@ COMMANDS
 ```
 Errors by reason.
 
-Errors by reason
+Groups `failed` and `skipped` campaign recipients by error reason.
+
+- `type`: Optional filter (`failed` or `skipped`). Stoplist `suppressed` recipients are excluded from error reports.
+- `recipientsLimit`: Maximum sample recipients returned per reason (default `20`, maximum `100`), each with `providerConversationId` and `providerMessageId`.
 
 USAGE
   1msg campaigns analytics errors <campaignId>
@@ -1511,6 +1534,7 @@ USAGE
 FLAGS
       --filter <value>            Optional
       --replied <value>           Optional
+      --unsubscribed <value>      Optional
       --reply-type <value>        Optional
       --button-id <value>         Optional
       --reason <value>            Optional
@@ -1527,7 +1551,10 @@ FLAGS
 ```
 Reply feed.
 
-Reply feed
+Returns inbound recipient replies attributed to the campaign.
+
+- Filter by `replyType` (`button` or `text`), `buttonId`, recipient `phone` or `bsuid`, and ISO-8601 `dateFrom` / `dateTo`.
+- Includes `providerConversationId` and `messageId` / `providerMessageId` for each reply.
 
 USAGE
   1msg campaigns analytics replies <campaignId>
@@ -1555,6 +1582,121 @@ Marks a sending or paused campaign completed. No body.
 
 USAGE
   1msg campaigns complete <campaignId>
+
+FLAGS
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns cost --help`
+
+```
+Platform API commands under `campaigns cost`.
+
+USAGE
+  1msg campaigns cost <command>
+
+COMMANDS
+  actual
+  expenses
+  expenses-csv
+  forecast
+
+These commands use the platform API key, not the WhatsApp channel token.
+Set ONE_MSG_PLATFORM_KEY or pass --api-key. The default host is
+https://api.1msg.io. Override it with ONE_MSG_PLATFORM_URL or
+--platform-url.
+```
+
+### `1msg campaigns cost actual --help`
+
+```
+Actual campaign cost.
+
+Returns the frozen completion cost snapshot pricing recipients whose `deliveryStatus` is `delivered` (`read` is reported separately and not double-counted).
+
+- Returns `snapshotId`, `completedAt`, `billingRoute` (`DIRECT_META` or `PLATFORM_1MSG`), final estimated `total`, and per-country `breakdown[].lineTotal` in `USD`, `BRL`, and `RUB`.
+- Returns `404` (`CAMPAIGN_COST_SNAPSHOT_MISSING`) when the campaign is not `completed` or has no cost snapshot (never a synthetic zero-money body).
+
+These amounts are estimates. Volume tiers, free entry points, customer-service windows, and Meta from-to price bands are not modeled, so the figures can differ from Meta's invoice.
+
+USAGE
+  1msg campaigns cost actual <campaignId>
+
+FLAGS
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns cost expenses --help`
+
+```
+List campaign cost expenses.
+
+Returns per-country expense rows from immutable completion snapshots of completed template campaigns.
+
+- Each row reports `campaignId`, `campaignName`, `channelId`, `completedAt`, `countryCode`, `category`, and final estimated `total` in `USD`, `BRL`, and `RUB`.
+- Optional query filters `channelId`, `from`, `to` (snapshot `completedAt` range), and `campaignIds` combine with `AND`.
+
+These amounts are estimates. Volume tiers, free entry points, customer-service windows, and Meta from-to price bands are not modeled, so the figures can differ from Meta's invoice.
+
+USAGE
+  1msg campaigns cost expenses
+
+FLAGS
+      --channel-id <value>        Optional
+      --from <value>              Optional
+      --to <value>                Optional
+      --campaign-ids <value>      Optional
+      --format <value>            Optional
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns cost expenses-csv --help`
+
+```
+Download campaign cost expenses as CSV.
+
+Exports the full filtered campaign cost expense report as a UTF-8 CSV attachment without pagination.
+
+- Accepts the same `channelId`, `from`, `to`, and `campaignIds` filters as `GET /api/v1/campaigns/cost/expenses`.
+- Columns: `campaign_id,channel_id,completed_at,country_code,category,total_usd,total_brl,total_rub`.
+
+These amounts are estimates. Volume tiers, free entry points, customer-service windows, and Meta from-to price bands are not modeled, so the figures can differ from Meta's invoice.
+
+USAGE
+  1msg campaigns cost expenses-csv
+
+FLAGS
+      --channel-id <value>        Optional
+      --from <value>              Optional
+      --to <value>                Optional
+      --campaign-ids <value>      Optional
+      --format <value>            Optional
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns cost forecast --help`
+
+```
+Forecast campaign cost.
+
+Estimates campaign cost by pricing every audience recipient as delivered against the active WhatsApp list-rate card and approved template category.
+
+- Returns `billingRoute` (`DIRECT_META` for own WABA / BYOW, or `PLATFORM_1MSG` for a 1msg platform channel), overall `total`, and per-country `breakdown[].lineTotal` in `USD`, `BRL`, and `RUB`.
+- Requires an assigned `segmentId` when forecasting a `draft` campaign before recipient materialization.
+- Returns `422` with `errorCode`: `CAMPAIGN_COST_RATE_CARD_MISSING`, `CAMPAIGN_COST_RATE_ROW_MISSING`, `CAMPAIGN_COST_TEMPLATE_CATEGORY_INVALID` (for non-list-rate categories such as `MARKETING_LITE` or `SERVICE`), `CAMPAIGN_COST_TEMPLATE_MISSING`, or `CAMPAIGN_COST_BILLING_ROUTE_UNKNOWN`.
+
+These amounts are estimates. Volume tiers, free entry points, customer-service windows, and Meta from-to price bands are not modeled, so the figures can differ from Meta's invoice.
+
+USAGE
+  1msg campaigns cost forecast <campaignId>
 
 FLAGS
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
@@ -1606,9 +1748,11 @@ USAGE
   1msg campaigns list
 
 FLAGS
-      --channel-id <value>        Optional
       --limit <value>             Optional
       --cursor <value>            Optional
+      --status <value>            Optional
+      --sort <value>              Optional
+      --channel-id <value>        Optional
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
       --platform-url <url>     Default https://api.1msg.io
       --json
@@ -1662,6 +1806,27 @@ FLAGS
       --json
 ```
 
+### `1msg campaigns retry-failed --help`
+
+```
+Retry failed recipients as a new draft.
+
+Creates a new `manual` segment from recipients with `deliveryStatus === "failed"` and a new `draft` campaign cloned from this campaign.
+
+- Allowed only when the source campaign status is `completed` or `failed` (no request body).
+- Copies recipient `name`, `phone`, `bsuid`, and `attributes` into `"{source.name} — retry failed"`, and copies channel, content, bindings, `messageSendTtlSeconds`, `dailyLimitOverride`, `excludeStoplist`, and `excludeBlocked` into `"{source.name} (retry)"`.
+- Leaves the source campaign unchanged and returns the new `draft` campaign.
+- Error codes (`400`): `invalid_status`, `no_failed_recipients`, `too_many_failed` (over 500 failed recipients).
+
+USAGE
+  1msg campaigns retry-failed <campaignId>
+
+FLAGS
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
 ### `1msg campaigns schedule --help`
 
 ```
@@ -1691,8 +1856,11 @@ COMMANDS
   create
   delete
   get
+  import-from-rules
   list
+  materialize
   members
+  preview
   update
 
 These commands use the platform API key, not the WhatsApp channel token.
@@ -1714,6 +1882,8 @@ USAGE
 FLAGS
       --name <value>              Required
       --description <value>       Optional
+      --kind <value>              Optional
+      --rules <value>             Optional
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
       --platform-url <url>     Default https://api.1msg.io
       --json
@@ -1740,12 +1910,37 @@ FLAGS
 ```
 Get a segment.
 
-Get a segment
+Returns full metadata for a single segment.
+
+- Includes `id`, `name`, `description`, `kind` (`manual` or `automatic`), `rules`, `rulesVersion`, `memberCount`, and `lastMaterializedAt`.
+- `segmentId` is the identifier returned when the segment was created.
 
 USAGE
   1msg campaigns segments get <segmentId>
 
 FLAGS
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns segments import-from-rules --help`
+
+```
+Import evaluated contacts into a manual segment.
+
+Evaluates Inbox dialog `rules` and copies the matched contacts into this `manual` segment.
+
+- `mode`: `append` (adds new contacts without duplicating existing phones/BSUIDs) or `replace` (clears existing members first).
+- `rules`: Automatic Inbox dialog filter rules to evaluate.
+- Enforces the 500-member segment cap (`recipient_cap_exceeded`).
+- Automatic target segments are rejected with `400` (`automatic_segment_readonly`).
+
+USAGE
+  1msg campaigns segments import-from-rules <segmentId>
+
+FLAGS
+      --from-file <path>       JSON body. `-` reads stdin
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
       --platform-url <url>     Default https://api.1msg.io
       --json
@@ -1764,6 +1959,28 @@ USAGE
 FLAGS
       --limit <value>             Optional
       --cursor <value>            Optional
+      --sort <value>              Optional
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns segments materialize --help`
+
+```
+Materialize automatic segment members.
+
+Evaluates an `automatic` segment's Inbox rules live, replaces its stored preview member list, and updates `lastMaterializedAt`.
+
+- Evaluates pure Inbox audience predicates only; per-campaign `excludeStoplist` and `excludeBlocked` settings apply on the campaign.
+- Enforces the 500-member segment cap (`recipient_cap_exceeded`).
+- Optional helper for inspecting or exporting members; campaign send always re-evaluates automatic rules live and ignores stale materialized rows.
+- Calling this endpoint on a `manual` segment returns `400` (`invalid_filter`).
+
+USAGE
+  1msg campaigns segments materialize <segmentId>
+
+FLAGS
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
       --platform-url <url>     Default https://api.1msg.io
       --json
@@ -1779,9 +1996,12 @@ USAGE
 
 COMMANDS
   add
+  export
+  import
   list
   remove
   replace
+  template
   update
 
 These commands use the platform API key, not the WhatsApp channel token.
@@ -1807,12 +2027,59 @@ FLAGS
       --json
 ```
 
+### `1msg campaigns segments members export --help`
+
+```
+Export segment members as CSV.
+
+Downloads up to 500 segment members as a UTF-8 CSV file compatible with CSV re-import.
+
+- Columns include `name`, `phone`, `bsuid`, and all `attr_*` custom attribute keys present on the segment.
+- Supported for both `manual` segments and materialized `automatic` segments.
+
+USAGE
+  1msg campaigns segments members export <segmentId>
+
+FLAGS
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns segments members import --help`
+
+```
+Import segment members from CSV.
+
+Replaces a `manual` segment's members from a multipart UTF-8 CSV upload (field `file`, optional BOM).
+
+- **Columns:** Header must include `name` plus `phone` and/or `bsuid`; any additional columns are stored in `attributes` (an optional `attr_` prefix is stripped).
+- **Row rules:** Each non-empty data row requires `name` and exactly one of `phone` or `bsuid` (max 500 rows). Empty data rows clear the segment; blank lines are reported as soft `empty_row` notices without blocking import.
+- **Validation & dry run:** Pass `?dryRun=true` to validate without writing. Hard row errors fail the entire import (`imported: 0`, no DB write) and return `{ imported, dryRun, errors: [{ row, code, message, column? }] }`.
+- Automatic segments return `400` (`automatic_segment_readonly`).
+
+USAGE
+  1msg campaigns segments members import <segmentId>
+
+FLAGS
+      --from-file <path>       CSV file. `-` reads stdin
+      --dry-run <value>           Optional
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
 ### `1msg campaigns segments members list --help`
 
 ```
 List segment members.
 
-List segment members
+Returns a cursor-paginated list of members in the segment.
+
+- `limit`: Page size, default `50`, maximum `100`.
+- `cursor`: `nextCursor` from the previous page, or empty for the first page.
+- `q`: Optional case-insensitive substring search across `name`, `phone`, and `bsuid`.
+- For `automatic` segments, returns the most recently materialized preview list (if any).
 
 USAGE
   1msg campaigns segments members list <segmentId>
@@ -1820,6 +2087,7 @@ USAGE
 FLAGS
       --limit <value>             Optional
       --cursor <value>            Optional
+      --q <value>                 Optional
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
       --platform-url <url>     Default https://api.1msg.io
       --json
@@ -1859,6 +2127,25 @@ FLAGS
       --json
 ```
 
+### `1msg campaigns segments members template --help`
+
+```
+Download segment members CSV import template.
+
+Downloads a starter UTF-8 CSV file with a header row and two example contacts.
+
+- Columns: `name`, `phone`, `attr_city`, and `attr_plan`.
+- Use this template to prepare files for `POST /api/v1/campaigns/segments/:segmentId/members/import`.
+
+USAGE
+  1msg campaigns segments members template
+
+FLAGS
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
 ### `1msg campaigns segments members update --help`
 
 ```
@@ -1873,6 +2160,29 @@ FLAGS
       --name <value>              Optional
       --phone <value>             Optional
       --bsuid <value>             Optional
+      --attributes <value>        Optional
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns segments preview --help`
+
+```
+Preview automatic segment rules.
+
+Evaluates automatic Inbox dialog `rules` live without writing segment members.
+
+- Returns matching `total` and up to 20 `samples` (`name`, `phone`, `bsuid`).
+- When `segmentId` is provided, also returns `added`, `removed`, and `unchanged` counts compared against the segment's current members.
+- Evaluates pure Inbox audience predicates only; stoplist (`excludeStoplist`) and blocked-dialog (`excludeBlocked`) exclusions are configured per campaign.
+- Invalid filter payloads return `400` with `{ "code": "invalid_filter" }`.
+
+USAGE
+  1msg campaigns segments preview
+
+FLAGS
+      --from-file <path>       JSON body. `-` reads stdin
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
       --platform-url <url>     Default https://api.1msg.io
       --json
@@ -1891,6 +2201,8 @@ USAGE
 FLAGS
       --name <value>              Optional
       --description <value>       Optional
+      --kind <value>              Optional
+      --rules <value>             Optional
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
       --platform-url <url>     Default https://api.1msg.io
       --json
@@ -1908,6 +2220,233 @@ USAGE
 
 FLAGS
       --scheduled-at <value>      Optional
+      --daily-limit <value>       Optional
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns stoplist --help`
+
+```
+Platform API commands under `campaigns stoplist`.
+
+USAGE
+  1msg campaigns stoplist <command>
+
+COMMANDS
+  add
+  keywords
+  list
+  remove
+  settings
+
+These commands use the platform API key, not the WhatsApp channel token.
+Set ONE_MSG_PLATFORM_KEY or pass --api-key. The default host is
+https://api.1msg.io. Override it with ONE_MSG_PLATFORM_URL or
+--platform-url.
+```
+
+### `1msg campaigns stoplist add --help`
+
+```
+Add a stoplist entry.
+
+Adds a manual opt-out entry to a channel's stoplist.
+
+- Body requires `channelId` and at least one of `phone` (E.164) or `bsuid`.
+- Emits a `stoplist.updated` webhook event with `action: "added"` and `source: "api"`.
+
+USAGE
+  1msg campaigns stoplist add
+
+FLAGS
+      --channel-id <value>        Required
+      --phone <value>             Optional
+      --bsuid <value>             Optional
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns stoplist keywords --help`
+
+```
+Platform API commands under `campaigns stoplist keywords`.
+
+USAGE
+  1msg campaigns stoplist keywords <command>
+
+COMMANDS
+  add
+  delete
+  list
+
+These commands use the platform API key, not the WhatsApp channel token.
+Set ONE_MSG_PLATFORM_KEY or pass --api-key. The default host is
+https://api.1msg.io. Override it with ONE_MSG_PLATFORM_URL or
+--platform-url.
+```
+
+### `1msg campaigns stoplist keywords add --help`
+
+```
+Add a custom stop keyword.
+
+Adds a custom inbound stop keyword for a WABA channel.
+
+- Body requires `channelId` and `value` (1–64 characters after trim).
+- Rejects normalized duplicates and requests when 5 custom stop keywords already exist on the channel. Opt-in keywords are fixed defaults and cannot be customized.
+
+USAGE
+  1msg campaigns stoplist keywords add
+
+FLAGS
+      --channel-id <value>        Required
+      --value <value>             Required
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns stoplist keywords delete --help`
+
+```
+Delete a custom stop keyword.
+
+Deletes a custom stop keyword by `keywordId`.
+
+- Protected default stop and opt-in keywords cannot be deleted and return `400`.
+- Frees one slot toward the channel's 5-keyword custom limit.
+
+USAGE
+  1msg campaigns stoplist keywords delete <keywordId>
+
+FLAGS
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns stoplist keywords list --help`
+
+```
+List stoplist keywords.
+
+Lists protected default stop/opt-in keywords and custom stop keywords for a channel.
+
+- `channelId` query parameter is required; protected defaults are seeded lazily on first read.
+- Returns `customStopRemaining` (up to 5 custom stop keywords per channel).
+
+USAGE
+  1msg campaigns stoplist keywords list
+
+FLAGS
+      --channel-id <value>        Optional
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns stoplist list --help`
+
+```
+List stoplist entries.
+
+Lists active stoplist opt-out entries across the account.
+
+- `channelId`: Optional WABA channel filter.
+- Supports cursor pagination via `limit` (default `50`, maximum `100`) and `cursor`.
+
+USAGE
+  1msg campaigns stoplist list
+
+FLAGS
+      --channel-id <value>        Optional
+      --limit <value>             Optional
+      --cursor <value>            Optional
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns stoplist remove --help`
+
+```
+Remove a stoplist entry.
+
+Removes an active opt-out entry from a channel's stoplist.
+
+- Provide either `entryId`, or `channelId` together with `phone` and/or `bsuid`.
+- Emits a `stoplist.updated` webhook event with `action: "removed"` and `source: "api"`.
+
+USAGE
+  1msg campaigns stoplist remove
+
+FLAGS
+      --entry-id <value>          Optional
+      --channel-id <value>        Optional
+      --phone <value>             Optional
+      --bsuid <value>             Optional
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns stoplist settings --help`
+
+```
+Platform API commands under `campaigns stoplist settings`.
+
+USAGE
+  1msg campaigns stoplist settings <command>
+
+COMMANDS
+  get
+  update
+
+These commands use the platform API key, not the WhatsApp channel token.
+Set ONE_MSG_PLATFORM_KEY or pass --api-key. The default host is
+https://api.1msg.io. Override it with ONE_MSG_PLATFORM_URL or
+--platform-url.
+```
+
+### `1msg campaigns stoplist settings get --help`
+
+```
+Get stoplist settings.
+
+Returns per-channel stoplist suppression settings.
+
+- `channelId` query parameter is required.
+- Returns `blockUtilityAuth` (`false` by default; `MARKETING` templates are always suppressed for stoplisted contacts).
+
+USAGE
+  1msg campaigns stoplist settings get
+
+FLAGS
+      --channel-id <value>        Optional
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns stoplist settings update --help`
+
+```
+Update stoplist settings.
+
+Updates per-channel stoplist suppression settings.
+
+- Body requires `channelId` and boolean `blockUtilityAuth`.
+- When `blockUtilityAuth` is `true`, `UTILITY` and `AUTHENTICATION` template sends also suppress stoplisted contacts alongside `MARKETING` templates.
+
+USAGE
+  1msg campaigns stoplist settings update
+
+FLAGS
+      --channel-id <value>        Required
+      --block-utility-auth <value>Required
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
       --platform-url <url>     Default https://api.1msg.io
       --json
@@ -1926,6 +2465,8 @@ USAGE
 FLAGS
       --phone <value>             Optional
       --bsuid <value>             Optional
+      --name <value>              Optional
+      --attributes <value>        Optional
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
       --platform-url <url>     Default https://api.1msg.io
       --json
@@ -1959,6 +2500,32 @@ USAGE
 
 FLAGS
       --from-file <path>       JSON body. `-` reads stdin
+      --api-key <key>          Or ONE_MSG_PLATFORM_KEY
+      --platform-url <url>     Default https://api.1msg.io
+      --json
+```
+
+### `1msg campaigns validate-variables --help`
+
+```
+Validate template variable bindings for all segment members.
+
+Verifies that every required template slot resolves to a non-empty value for all members of the campaign's segment.
+
+- Takes no request body. Requires `segmentId` to be set on the campaign before validation when the template has required slots.
+- Returns `valid` (boolean), `total` member count, `invalidCount`, and `invalidRecipients` (`memberId`, `name`, `missingSlots`).
+
+Canonical template slot keys (`content.variables` and `content.bindings`):
+
+- `header_media_url` — public HTTPS media URL when the template has an `IMAGE`, `VIDEO`, or `DOCUMENT` header.
+- `header_1..N` — text header placeholders `{{1}}..{{N}}`.
+- `'1'..N` (or `'body_1'..N`) — body placeholders `{{1}}..{{N}}`.
+- `button_url_0..N` — dynamic URL button suffix values by button index `0..N` (URL-encoded on send).
+
+USAGE
+  1msg campaigns validate-variables <campaignId>
+
+FLAGS
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
       --platform-url <url>     Default https://api.1msg.io
       --json
@@ -2143,13 +2710,13 @@ USAGE
   1msg inbox conversations list
 
 FLAGS
-      --assignee-id <value>       Optional
-      --tab <value>               Optional
-      --unread <value>            Optional
-      --status <value>            Optional
-      --channel-id <value>        Optional
-      --cursor <value>            Optional
       --limit <value>             Optional
+      --cursor <value>            Optional
+      --channel-id <value>        Optional
+      --status <value>            Optional
+      --unread <value>            Optional
+      --tab <value>               Optional
+      --assignee-id <value>       Optional
       --api-key <key>          Or ONE_MSG_PLATFORM_KEY
       --platform-url <url>     Default https://api.1msg.io
       --json
