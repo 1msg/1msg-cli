@@ -60,3 +60,11 @@ export function applyCommon(cmd: Command, ctx: CliContext, helpPath?: string): C
   });
   return cmd;
 }
+
+/** Register the common recipient and quote flags on the supplied command. */
+export function destFlags(cmd: Command): Command {
+  cmd.option('--to <phone>');
+  cmd.option('--chat-id <id>');
+  cmd.option('--quote <wamid>');
+  return cmd;
+}

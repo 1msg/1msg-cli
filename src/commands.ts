@@ -22,6 +22,7 @@ export const OPERATION_COMMANDS: Record<string, string> = {
   sendReaction: 'message react',
   sendLocation: 'message location',
   sendLocationRequest: 'message location-request',
+  sendContactInfo: 'message contact-info',
   sendContact: 'message contact',
   sendButton: 'message buttons',
   sendList: 'message menu',

@@ -3,7 +3,7 @@ import { Command, CommanderError, Option } from 'commander';
 import type { CliContext } from './context';
 
 import { handleChannelInfo, handleStatus } from './channel-rest';
-import { applyCommon, bindCommandAction, wrap } from './command-binding';
+import { applyCommon, bindCommandAction, destFlags, wrap } from './command-binding';
 import { CliExit, UsageError } from './errors';
 import { registerFlowCommands } from './flow-program';
 import { collect } from './io';
@@ -20,6 +20,7 @@ import {
   missingSubcommand,
   writeHelp,
 } from './local';
+import { registerInformationRequests } from './message-information';
 import { handleMessageSticker } from './message-sticker';
 import {
   handleAutomation,
@@ -59,7 +60,6 @@ import {
   handleMessageFlow,
   handleMessageList,
   handleMessageLocation,
-  handleMessageLocationRequest,
   handleMessageMenu,
   handleMessageOrder,
   handleMessagePayment,
@@ -72,13 +72,6 @@ import {
   handleTemplateRemove,
   handleTemplateSend,
 } from './send';
-
-function destFlags(cmd: Command): Command {
-  cmd.option('--to <phone>');
-  cmd.option('--chat-id <id>');
-  cmd.option('--quote <wamid>');
-  return cmd;
-}
 
 /** Compose the Commander command tree and typed handlers; parsing performs no API request until an action runs. */
 export function createProgram(ctx: CliContext): Command {
@@ -173,14 +166,7 @@ export function createProgram(ctx: CliContext): Command {
   messageLocation.option('--address <text>');
   bindCommandAction(messageLocation, ctx, handleMessageLocation);
 
-  const messageLocReq = applyCommon(
-    message.command('location-request'),
-    ctx,
-    'message location-request',
-  );
-  destFlags(messageLocReq);
-  messageLocReq.option('--text <body>');
-  bindCommandAction(messageLocReq, ctx, handleMessageLocationRequest);
+  registerInformationRequests(message, ctx);
 
   const messageContact = applyCommon(message.command('contact'), ctx, 'message contact');
   destFlags(messageContact);

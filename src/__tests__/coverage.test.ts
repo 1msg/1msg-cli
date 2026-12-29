@@ -1,3 +1,4 @@
+import { API_OPERATIONS } from '../api-operations.generated';
 import { OPERATION_COMMANDS, SKIPPED_OPERATION_IDS } from '../commands';
 import { readContractInput } from './contract-inputs';
 
@@ -13,15 +14,16 @@ function operationIdsFromSpec(yaml: string): string[] {
 /** Compare the distribution command registry with the pinned public producer contract. */
 describe('public operationId coverage', () => {
   /** Every public operation is either mapped or explicitly documented as the one legacy exclusion. */
-  it('maps 61 public operations and skips deleteMediaLegacy (62 total)', () => {
+  it('covers every public operation and skips deleteMediaLegacy', () => {
     const specIds = operationIdsFromSpec(readContractInput('openapi.yaml'));
     const mapped = Object.keys(OPERATION_COMMANDS).sort();
     const skipped = [...SKIPPED_OPERATION_IDS];
 
-    expect(specIds).toHaveLength(62);
-    expect(mapped).toHaveLength(61);
+    const fallback = API_OPERATIONS.map((operation) => operation.operationId);
+    expect(specIds.length).toBeGreaterThan(0);
+    expect(fallback.filter((id) => mapped.includes(id))).toEqual([]);
     expect(skipped).toEqual(['deleteMediaLegacy']);
-    expect(new Set([...mapped, ...skipped])).toEqual(new Set(specIds));
+    expect(new Set([...mapped, ...skipped, ...fallback])).toEqual(new Set(specIds));
     expect(mapped).not.toContain('deleteMediaLegacy');
   });
 });

@@ -59,7 +59,10 @@ function addFlags(command: Command, operation: PlatformOperation): void {
   if (operation.body.length || operation.cliBody === 'file') {
     command.option('--from-file <path>');
   }
-  if (operation.cliBody === 'file') return;
+  if (operation.upload || operation.cliBody === 'file') {
+    for (const field of operation.query) addField(command, field);
+    return;
+  }
   for (const field of [...operation.query, ...operation.body]) addField(command, field);
 }
 
@@ -134,6 +137,17 @@ function bodyFields(
   return body;
 }
 
+/** Read the file an upload operation sends. `-` reads stdin. */
+async function uploadFrom(
+  ctx: CliContext,
+  file: string | undefined,
+  operation: PlatformOperation,
+): Promise<Record<string, string>> {
+  if (!file) throw new UsageError('pass --from-file <path>');
+  const raw = file === '-' ? await ctx.readStdin() : ctx.fs.readFileSync(file, 'utf8');
+  return { [operation.body[0]?.name ?? 'file']: String(raw) };
+}
+
 /** Request body from --from-file or individual flags. */
 async function bodyFrom(
   ctx: CliContext,
@@ -141,6 +155,7 @@ async function bodyFrom(
   operation: PlatformOperation,
 ): Promise<unknown> {
   const file = text(opts.fromFile);
+  if (operation.upload) return uploadFrom(ctx, file, operation);
   if (file) return readJson(ctx, file);
   if (operation.cliBody === 'file') {
     if (operation.bodyRequired) throw new UsageError('pass --from-file <path>');
@@ -190,7 +205,12 @@ async function runPlatform(
   });
   try {
     const input = await callInput(ctx, command, operation);
-    printJson(ctx.stdout, await client.call(operation.operationId, input));
+    const result = await client.call(operation.operationId, input);
+    if (operation.textResponse && typeof result === 'string' && !global.json) {
+      ctx.stdout.write(result.endsWith('\n') ? result : `${result}\n`);
+      return;
+    }
+    printJson(ctx.stdout, result);
   } catch (error) {
     if (error instanceof PlatformError) throw asApiError(error);
     throw error;

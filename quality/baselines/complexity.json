@@ -46,24 +46,10 @@
     },
     {
       "key": "src/program.ts|max-lines-per-function|[[\"FunctionDeclaration\",\"createProgram\",\"instance\"]]",
-      "value": 421,
+      "value": 414,
       "path": "src/program.ts",
       "rule": "max-lines-per-function",
       "scope": "[[\"FunctionDeclaration\",\"createProgram\",\"instance\"]]",
-      "owner": "1MSG SDK/tooling maintainers",
-      "expires": "2026-12-11",
-      "reason": "Historical maintainability findings replayed at the adoption base; individual measurements cannot increase.",
-      "issue": "https://plane.1msg.io/1msg/browse/1MSG-156/",
-      "evidence": {
-        "src/program.ts": "3d32a585101f10cd8b70613697848a8dfce8df0f643118b30b5f79d782a564c7"
-      }
-    },
-    {
-      "key": "src/program.ts|max-lines|<file>",
-      "value": 506,
-      "path": "src/program.ts",
-      "rule": "max-lines",
-      "scope": "<file>",
       "owner": "1MSG SDK/tooling maintainers",
       "expires": "2026-12-11",
       "reason": "Historical maintainability findings replayed at the adoption base; individual measurements cannot increase.",
@@ -102,7 +88,7 @@
     },
     {
       "key": "src/send.ts|max-lines|<file>",
-      "value": 713,
+      "value": 698,
       "path": "src/send.ts",
       "rule": "max-lines",
       "scope": "<file>",

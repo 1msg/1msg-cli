@@ -5,6 +5,7 @@ import type { CliContext } from './context';
 import { applyCommon, bindCommandAction, wrap } from './command-binding';
 import { collect } from './io';
 import { missingSubcommand } from './local';
+import { registerApi } from './register-api';
 import { registerPlatform } from './register-platform';
 import {
   handleFlowAssets,
@@ -74,4 +75,5 @@ export function registerFlowCommands(program: Command, ctx: CliContext): void {
   encryptionSet.option('--pem-file <path>');
   bindCommandAction(encryptionSet, ctx, handleFlowEncryptionSet);
   registerPlatform(program, ctx);
+  registerApi(program, ctx);
 }

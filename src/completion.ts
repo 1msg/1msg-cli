@@ -72,7 +72,7 @@ _1msg() {
   prev="\${COMP_WORDS[COMP_CWORD-1]}"
 
   local roots="init send message template channel me status media group flow webhook user catalog call completion version"
-  local message_cmds="send list read react location location-request contact buttons menu carousel product cta address order payment sticker flow"
+  local message_cmds="send list read react location location-request contact-info contact buttons menu carousel product cta address order payment sticker flow"
   local template_cmds="list send add remove"
   local channel_cmds="list use add remove current info status settings mm-lite automation"
   local media_cmds="upload get delete"
@@ -164,7 +164,7 @@ _1msg() {
   fi
 
   case "$words[2]" in
-    message) _values 'command' send list read react location location-request contact buttons menu carousel product cta address order payment sticker flow ;;
+    message) _values 'command' send list read react location location-request contact-info contact buttons menu carousel product cta address order payment sticker flow ;;
     template) _values 'command' list send add remove ;;
     channel) _values 'command' list use add remove current info status settings mm-lite automation ;;
     media) _values 'command' upload get delete ;;

@@ -12,8 +12,9 @@ OpenAPI YAML (1msg-api monorepo)
 ```
 
 Commands are hand-mapped (verb + noun), not generated 1:1 from OpenAPI.
-Coverage is asserted in the `1msg-api` monorepo: 61 mapped public
-`operationId`s + explicit `deleteMediaLegacy` skip = 62.
+Coverage is asserted against the pinned contract: every public `operationId`
+is mapped, exposed as `1msg api <operationId>`, or explicitly skipped
+(`deleteMediaLegacy`).
 
 `--help` text is frozen from the RFC in `1msg-api` (`docs/CLI.md`).
 

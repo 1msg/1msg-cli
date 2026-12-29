@@ -71,6 +71,10 @@ const CASES: Record<string, Case> = {
     argv: ['message', 'location-request', '--to', PHONE],
     method: 'messaging.sendLocationRequest',
   },
+  sendContactInfo: {
+    argv: ['message', 'contact-info', '--to', PHONE, '--text', 'Share your number'],
+    method: 'messaging.sendContactInfo',
+  },
   sendContact: {
     argv: ['message', 'contact', '--to', PHONE, '--name', 'John Doe', '--phone', '+12020721369'],
     method: 'messaging.sendContact',

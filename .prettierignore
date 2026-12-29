@@ -11,3 +11,4 @@ quality/contracts/CLI.md
 # Package-manager generated data; pnpm frozen installation validates both locks.
 /pnpm-lock.yaml
 /quality/tooling/pnpm-lock.yaml
+quality/contracts/docs-contract.json

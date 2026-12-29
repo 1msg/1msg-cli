@@ -225,22 +225,6 @@ export async function handleMessageLocation(
   return ok();
 }
 
-export async function handleMessageLocationRequest(
-  ctx: CliContext,
-  cmd: Command,
-  opts: { to?: string; chatId?: string; quote?: string; text?: string },
-): Promise<number> {
-  requireDest(opts, '1msg message location-request --help');
-  const dest = destStringPhone(opts);
-  const flags = globalsFrom(cmd);
-  const payload = { ...dest, body: opts.text };
-  const body = await withClient(ctx, flags, (client) =>
-    client.messaging.sendLocationRequest(client.config.token, payload as never),
-  );
-  printSent(ctx, flags, body);
-  return ok();
-}
-
 export async function handleMessageContact(
   ctx: CliContext,
   cmd: Command,
