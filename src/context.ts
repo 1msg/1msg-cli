@@ -11,7 +11,7 @@ import os from 'node:os';
 import readline from 'node:readline/promises';
 import { Writable } from 'node:stream';
 
-export interface CliFs {
+interface CliFs {
   readFileSync: typeof fs.readFileSync;
   writeFileSync: typeof fs.writeFileSync;
   mkdirSync: typeof fs.mkdirSync;

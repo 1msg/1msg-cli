@@ -1,9 +1,9 @@
 {
   "sourceRepository": "https://github.com/1msg/1msg-api",
-  "sourceCommit": "b90256d3113e17a3be1876e9e9dc58db88c325ee",
+  "sourceCommit": "2027c63b20f442ff332b42eaaea148d3af2e5fee",
   "producer": "npm run bundle:public for openapi.yaml; docs/CLI.md read from the same source commit",
   "sha256": {
-    "openapi.yaml": "b26aa068f67c892144f2f9f2d9d0ce7a39bb12ff8ad01fd52e68f950fcc2f18c",
-    "CLI.md": "7bdce3af1a9f47afcf33ba3826248e1d60ed3367fc42c3736150317aaf90c771"
+    "openapi.yaml": "afa6ec33dd6e3022d90fdb9c9d9a6081de1af03681502da695e9e92655ba782d",
+    "CLI.md": "2277a7f1b8d0ebccffed70b8880296fd3668f330cdfc4dcfb4b77a564274e8ae"
   }
 }

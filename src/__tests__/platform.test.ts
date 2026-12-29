@@ -18,6 +18,14 @@ function recordingPlatform() {
   return { calls, createPlatformClient };
 }
 
+/** Answer every platform call with CSV text. */
+function csvPlatform() {
+  return {
+    /** Return a fixed CSV header. */
+    call: async () => 'name,phone',
+  };
+}
+
 /** Exercise inbox and campaigns commands against a recording client. */
 describe('platform commands', () => {
   /** List channels and record the platform operation. */
@@ -91,5 +99,49 @@ describe('platform commands', () => {
         query: { filter: 'replied' },
       },
     });
+  });
+
+  /** Upload commands send the file contents and keep query flags. */
+  it('uploads a CSV file with its query flags', async () => {
+    const platform = recordingPlatform();
+    const { ctx } = makeCtx({
+      env: { ONE_MSG_PLATFORM_KEY: '1msg_live_test' },
+      createPlatformClient: platform.createPlatformClient,
+      files: { '/members.csv': 'name,phone\n' },
+    });
+    const code = await runCli(
+      [
+        'campaigns',
+        'segments',
+        'members',
+        'import',
+        'seg-1',
+        '--from-file',
+        '/members.csv',
+        '--dry-run',
+        'true',
+      ],
+      ctx,
+    );
+    expect(code).toBe(0);
+    expect(platform.calls[0]).toEqual({
+      operationId: 'importCampaignSegmentMembers',
+      input: {
+        path: { segmentId: 'seg-1' },
+        query: { dryRun: 'true' },
+        body: { file: 'name,phone\n' },
+      },
+    });
+  });
+
+  /** CSV responses are printed without JSON quoting. */
+  it('prints CSV responses as text', async () => {
+    const { ctx, stdout } = makeCtx({
+      env: { ONE_MSG_PLATFORM_KEY: '1msg_live_test' },
+      createPlatformClient: csvPlatform,
+    });
+    const code = await runCli(['campaigns', 'segments', 'members', 'template'], ctx);
+    expect(code).toBe(0);
+    expect(stdout.toString()).toBe('name,phone\n');
   });
 });

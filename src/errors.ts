@@ -1,9 +1,9 @@
 export const EXIT_OK = 0;
-export const EXIT_USAGE = 1;
+const EXIT_USAGE = 1;
 export const EXIT_API_4XX = 2;
-export const EXIT_API_5XX = 3;
-export const EXIT_NETWORK = 4;
-export const EXIT_NOT_CONFIGURED = 5;
+const EXIT_API_5XX = 3;
+const EXIT_NETWORK = 4;
+const EXIT_NOT_CONFIGURED = 5;
 
 export class CliExit extends Error {
   readonly exitCode: number;
@@ -49,7 +49,7 @@ export class ApiError extends Error {
   }
 }
 
-export class NetworkError extends Error {
+class NetworkError extends Error {
   readonly exitCode = EXIT_NETWORK;
   constructor(message: string) {
     super(message);
@@ -82,6 +82,48 @@ function extractErrorMessage(jsonBody: unknown, rawBody: string): string {
   return `request failed`;
 }
 
+/** Read an HTTP error response body without letting a secondary read failure hide the status. */
+async function apiErrorFromResponse(response: {
+  status: number;
+  text?: () => Promise<string>;
+}): Promise<ApiError> {
+  let rawBody = '';
+  try {
+    if (typeof response.text === 'function') {
+      rawBody = await response.text();
+    }
+  } catch {
+    rawBody = '';
+  }
+  let jsonBody: unknown;
+  try {
+    jsonBody = rawBody ? JSON.parse(rawBody) : undefined;
+  } catch {
+    jsonBody = undefined;
+  }
+  return new ApiError(response.status, rawBody, jsonBody, extractErrorMessage(jsonBody, rawBody));
+}
+
+/** Detect transport failures from the error name, message and cause. */
+function networkErrorFrom(error: unknown): NetworkError | undefined {
+  const err = error instanceof Error ? error : new Error(String(error));
+  const cause = isRecord(error) ? error.cause : undefined;
+  const causeMsg =
+    cause instanceof Error
+      ? cause.message
+      : isRecord(cause) && typeof cause.message === 'string'
+        ? cause.message
+        : '';
+  const combined = `${err.name || ''} ${err.message || String(error)} ${causeMsg}`.toLowerCase();
+  if (
+    err.name === 'FetchError' ||
+    /enotfound|econnrefused|econnreset|etimedout|network|fetch failed|socket/.test(combined)
+  ) {
+    return new NetworkError(err.message || 'network error');
+  }
+  return undefined;
+}
+
 /** Translate SDK and transport failures into stable CLI error classes while retaining HTTP status and response details. */
 export async function normalizeThrown(error: unknown): Promise<Error> {
   if (
@@ -95,47 +137,15 @@ export async function normalizeThrown(error: unknown): Promise<Error> {
   }
 
   if (isRecord(error) && isRecord(error.response) && typeof error.response.status === 'number') {
-    const response = error.response as {
-      status: number;
-      text?: () => Promise<string>;
-      json?: () => Promise<unknown>;
-    };
-    let rawBody = '';
-    try {
-      if (typeof response.text === 'function') {
-        rawBody = await response.text();
-      }
-    } catch {
-      rawBody = '';
-    }
-    let jsonBody: unknown;
-    try {
-      jsonBody = rawBody ? JSON.parse(rawBody) : undefined;
-    } catch {
-      jsonBody = undefined;
-    }
-    const message = extractErrorMessage(jsonBody, rawBody);
-    return new ApiError(response.status, rawBody, jsonBody, message);
+    return apiErrorFromResponse(
+      error.response as {
+        status: number;
+        text?: () => Promise<string>;
+      },
+    );
   }
 
-  const err = error instanceof Error ? error : new Error(String(error));
-  const name = err.name || '';
-  const msg = err.message || String(error);
-  const cause = isRecord(error) ? error.cause : undefined;
-  const causeMsg =
-    cause instanceof Error
-      ? cause.message
-      : isRecord(cause) && typeof cause.message === 'string'
-        ? cause.message
-        : '';
-  const combined = `${name} ${msg} ${causeMsg}`.toLowerCase();
-  if (
-    name === 'FetchError' ||
-    /enotfound|econnrefused|econnreset|etimedout|network|fetch failed|socket/.test(combined)
-  ) {
-    return new NetworkError(msg || 'network error');
-  }
-  return err;
+  return networkErrorFrom(error) ?? (error instanceof Error ? error : new Error(String(error)));
 }
 
 /** Return an actionable token hint only for authentication failures; other errors keep their original explanation. */

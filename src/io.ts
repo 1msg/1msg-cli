@@ -27,7 +27,8 @@ const MIME_BY_EXT: Record<string, string> = {
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 
-export function mimeFromName(filename: string): string {
+/** Map a filename extension onto the MIME type used for data-URI uploads. */
+function mimeFromName(filename: string): string {
   const ext = path.extname(filename).toLowerCase();
   return MIME_BY_EXT[ext] || 'application/octet-stream';
 }
@@ -101,12 +102,6 @@ export function readBinaryFile(ctx: CliContext, filePath: string): Buffer {
 
 export function basenameOf(filePath: string): string {
   return path.basename(filePath);
-}
-
-export function splitOnce(value: string, sep: string): [string, string] {
-  const index = value.indexOf(sep);
-  if (index === -1) return [value, ''];
-  return [value.slice(0, index), value.slice(index + sep.length)];
 }
 
 export function collect(value: string, previous: string[] = []): string[] {

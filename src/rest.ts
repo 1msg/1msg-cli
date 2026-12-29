@@ -5,14 +5,7 @@ import type { CliContext } from './context';
 import { parsePhone } from './dest';
 import { CliExit, EXIT_API_4XX, usage } from './errors';
 import { ok, outputOpts, printApiResult, withClient } from './execute';
-import {
-  basenameOf,
-  fileToDataUri,
-  parseInteger,
-  readBinaryFile,
-  readFromFile,
-  readJsonFile,
-} from './io';
+import { basenameOf, fileToDataUri, parseInteger, readBinaryFile } from './io';
 import { globalsFrom } from './local';
 import {
   asArray,
@@ -237,32 +230,40 @@ export async function handleMediaUpload(
   return ok();
 }
 
+/** Require a media id, run one SDK media call, and print the API result. */
+async function runMediaId(
+  ctx: CliContext,
+  cmd: Command,
+  opts: { id?: string },
+  call: (client: Parameters<Parameters<typeof withClient>[2]>[0], id: string) => Promise<unknown>,
+): Promise<number> {
+  if (!opts.id) usage('--id is required', '1msg media --help');
+  const flags = globalsFrom(cmd);
+  const body = await withClient(ctx, flags, (client) => call(client, opts.id as string));
+  printApiResult(ctx, flags, body);
+  return ok();
+}
+
+/** Fetch one media object by id and print the API result. */
 export async function handleMediaGet(
   ctx: CliContext,
   cmd: Command,
   opts: { id?: string },
 ): Promise<number> {
-  if (!opts.id) usage('--id is required', '1msg media --help');
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.messaging.retrieveMedia(client.config.token, opts.id as string),
+  return runMediaId(ctx, cmd, opts, (client, id) =>
+    client.messaging.retrieveMedia(client.config.token, id),
   );
-  printApiResult(ctx, flags, body);
-  return ok();
 }
 
+/** Delete one media object by id and print the API result. */
 export async function handleMediaDelete(
   ctx: CliContext,
   cmd: Command,
   opts: { id?: string },
 ): Promise<number> {
-  if (!opts.id) usage('--id is required', '1msg media --help');
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.messaging.deleteMedia(client.config.token, opts.id as string),
+  return runMediaId(ctx, cmd, opts, (client, id) =>
+    client.messaging.deleteMedia(client.config.token, id),
   );
-  printApiResult(ctx, flags, body);
-  return ok();
 }
 
 export async function handleUserBlocked(ctx: CliContext, cmd: Command): Promise<number> {
@@ -451,240 +452,6 @@ export async function handleGroupInviteLink(
     reset
       ? client.groups.createGroupsGroupIdInvitelink(gid, client.config.token)
       : client.groups.getGroupsGroupIdInvitelink(gid, client.config.token),
-  );
-  printApiResult(ctx, flags, body);
-  return ok();
-}
-
-function waba(opts: { wabaAccountId?: string }): string | undefined {
-  return opts.wabaAccountId;
-}
-
-export async function handleFlowList(
-  ctx: CliContext,
-  cmd: Command,
-  opts: { wabaAccountId?: string; fields?: string },
-): Promise<number> {
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.flows.listFlows(client.config.token, waba(opts), opts.fields),
-  );
-  printApiResult(ctx, flags, body, () => {
-    const rec = asRecord(body);
-    const items = asArray(rec.items ?? rec.data ?? rec.flows);
-    const rows = items.map((item) => {
-      const row = asRecord(item);
-      const categories = row.categories;
-      return {
-        id: pickString(row, ['id']),
-        name: pickString(row, ['name']),
-        status: pickString(row, ['status']),
-        categories: Array.isArray(categories) ? categories.join(',') : String(categories ?? ''),
-      };
-    });
-    printTable(ctx.stdout, ctx.stderr, ['id', 'name', 'status', 'categories'], rows);
-  });
-  return ok();
-}
-
-export async function handleFlowCreate(
-  ctx: CliContext,
-  cmd: Command,
-  opts: {
-    name?: string;
-    category?: string[];
-    endpoint?: string;
-    publish?: boolean;
-    jsonFile?: string;
-    wabaAccountId?: string;
-  },
-): Promise<number> {
-  if (!opts.name) usage('--name is required', '1msg flow --help');
-  const categories = opts.category ?? [];
-  const payload: Record<string, unknown> = { name: opts.name, categories };
-  if (opts.endpoint) payload.endpointUri = opts.endpoint;
-  if (opts.publish) payload.publish = true;
-  if (opts.jsonFile) {
-    const raw = await readFromFile(ctx, opts.jsonFile);
-    payload.flowJson = JSON.parse(raw || '{}');
-  }
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.flows.createFlows(client.config.token, payload as never, waba(opts)),
-  );
-  printApiResult(ctx, flags, body);
-  return ok();
-}
-
-export async function handleFlowIdOp(
-  ctx: CliContext,
-  cmd: Command,
-  id: string | undefined,
-  kind: 'get' | 'delete' | 'preview' | 'publish' | 'deprecate',
-  opts: { wabaAccountId?: string },
-): Promise<number> {
-  if (!id) usage('missing flow id', '1msg flow --help');
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) => {
-    const token = client.config.token;
-    const w = waba(opts);
-    switch (kind) {
-      case 'get':
-        return client.flows.getFlowsFlowId(id, token, w);
-      case 'delete':
-        return client.flows.deleteFlowsFlowId(id, token, w);
-      case 'preview':
-        return client.flows.getFlowsFlowIdPreview(id, token, w);
-      case 'publish':
-        return client.flows.createFlowsFlowIdPublish(id, token, w);
-      case 'deprecate':
-        return client.flows.createFlowsFlowIdDeprecate(id, token, w);
-      default:
-        usage('unknown flow command', '1msg flow --help');
-    }
-  });
-  printApiResult(ctx, flags, body);
-  return ok();
-}
-
-export async function handleFlowMetadata(
-  ctx: CliContext,
-  cmd: Command,
-  id: string | undefined,
-  opts: { name?: string; category?: string[]; endpoint?: string; wabaAccountId?: string },
-): Promise<number> {
-  if (!id) usage('missing flow id', '1msg flow --help');
-  const payload: Record<string, unknown> = {};
-  if (opts.name) payload.name = opts.name;
-  if (opts.category?.length) payload.categories = opts.category;
-  if (opts.endpoint) payload.endpointUri = opts.endpoint;
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.flows.patchFlowsFlowIdMetadata(id, client.config.token, payload as never, waba(opts)),
-  );
-  printApiResult(ctx, flags, body);
-  return ok();
-}
-
-/** Read the requested JSON document from injected file IO, upload it through the SDK, and preserve API error handling. */
-export async function handleFlowAssets(
-  ctx: CliContext,
-  cmd: Command,
-  id: string | undefined,
-  opts: { jsonFile?: string; wabaAccountId?: string },
-): Promise<number> {
-  if (!id) usage('missing flow id', '1msg flow --help');
-  if (!opts.jsonFile) usage('--json-file is required', '1msg flow --help');
-  const raw = await readFromFile(ctx, opts.jsonFile);
-  const flowJson: unknown = JSON.parse(raw || '{}');
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.flows.patchFlowsFlowIdAssets(id, client.config.token, { flowJson } as never, waba(opts)),
-  );
-  printApiResult(ctx, flags, body);
-  return ok();
-}
-
-export async function handleFlowEncryption(ctx: CliContext, cmd: Command): Promise<number> {
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.flows.getWhatsappBusinessEncryption(client.config.token),
-  );
-  printApiResult(ctx, flags, body);
-  return ok();
-}
-
-export async function handleFlowEncryptionSet(
-  ctx: CliContext,
-  cmd: Command,
-  opts: { pemFile?: string },
-): Promise<number> {
-  if (!opts.pemFile) usage('--pem-file is required', '1msg flow --help');
-  const pem = (await readFromFile(ctx, opts.pemFile)) ?? '';
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.flows.setWhatsappBusinessEncryption(client.config.token, {
-      business_public_key: pem,
-    } as never),
-  );
-  printApiResult(ctx, flags, body);
-  return ok();
-}
-
-export async function handleCallSettings(ctx: CliContext, cmd: Command): Promise<number> {
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.calling.getCallingSettings(client.config.token),
-  );
-  printApiResult(ctx, flags, body);
-  return ok();
-}
-
-export async function handleCallSettingsSet(
-  ctx: CliContext,
-  cmd: Command,
-  opts: { fromFile?: string },
-): Promise<number> {
-  if (!opts.fromFile) usage('--from-file is required', '1msg call --help');
-  const payload = await readJsonFile(ctx, opts.fromFile);
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.calling.updateCallingSettings(client.config.token, payload as never),
-  );
-  printApiResult(ctx, flags, body);
-  return ok();
-}
-
-async function readSdp(
-  ctx: CliContext,
-  filePath: string | undefined,
-  help: string,
-): Promise<string> {
-  if (!filePath) usage('--sdp-file is required', help);
-  return (await readFromFile(ctx, filePath)) ?? '';
-}
-
-export async function handleCallConnect(
-  ctx: CliContext,
-  cmd: Command,
-  opts: { to?: string; sdpFile?: string; callbackData?: string },
-): Promise<number> {
-  if (!opts.to) usage('--to is required', '1msg call --help');
-  const sdp = await readSdp(ctx, opts.sdpFile, '1msg call --help');
-  const payload: Record<string, unknown> = {
-    messaging_product: 'whatsapp',
-    action: 'connect',
-    to: String(parsePhone(opts.to)),
-    session: { sdp_type: 'offer', sdp },
-  };
-  if (opts.callbackData) payload.biz_opaque_callback_data = opts.callbackData;
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.calling.initiateCall(client.config.token, payload as never),
-  );
-  printApiResult(ctx, flags, body);
-  return ok();
-}
-
-export async function handleCallControl(
-  ctx: CliContext,
-  cmd: Command,
-  action: 'pre_accept' | 'accept' | 'reject' | 'terminate',
-  opts: { callId?: string; sdpFile?: string },
-): Promise<number> {
-  if (!opts.callId) usage('--call-id is required', '1msg call --help');
-  const payload: Record<string, unknown> = {
-    messaging_product: 'whatsapp',
-    action,
-    call_id: opts.callId,
-  };
-  if (action === 'pre_accept' || action === 'accept') {
-    const sdp = await readSdp(ctx, opts.sdpFile, '1msg call --help');
-    payload.session = { sdp_type: 'answer', sdp };
-  }
-  const flags = globalsFrom(cmd);
-  const body = await withClient(ctx, flags, (client) =>
-    client.calling.initiateCall(client.config.token, payload as never),
   );
   printApiResult(ctx, flags, body);
   return ok();

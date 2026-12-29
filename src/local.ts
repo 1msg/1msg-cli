@@ -19,7 +19,7 @@ import {
 } from './config';
 import { CliExit, usage } from './errors';
 import { ok, outputOpts } from './execute';
-import { helpFor } from './help-text';
+import { helpFor, helpKeys } from './help-text';
 import { printKv, printTable } from './output';
 import { configFilePath } from './paths';
 import { CLI_VERSION } from './version';
@@ -41,10 +41,13 @@ export function writeHelp(ctx: CliContext, path: string): void {
   ctx.stdout.write(text.endsWith('\n') ? text : `${text}\n`);
 }
 
-export function resolveHelp(path: string): string {
+/** Walk a command path until a frozen help page or generated API help page matches. */
+function resolveHelp(path: string): string {
+  const frozen = new Set(helpKeys());
   const parts = path.split(' ').filter(Boolean);
   while (parts.length) {
     const key = parts.join(' ');
+    if (frozen.has(key)) return helpFor(key) ?? '';
     const text = helpFor(key);
     if (text) return text;
     parts.pop();
@@ -69,6 +72,50 @@ async function maybeToken(
   return envToken(ctx);
 }
 
+/** Map one interactive host answer onto the live or sandbox API root. */
+function hostFromAnswer(answer: string): string {
+  if (answer === '2' || /sandbox/i.test(answer)) return 'https://sandbox.1msg.io';
+  if (answer && answer !== '1') return answer;
+  return 'https://api.1msg.io';
+}
+
+/** Fill any channel field the caller omitted, using the same prompts as init. */
+async function promptMissingChannel(
+  ctx: CliContext,
+  current: {
+    name: string | undefined;
+    baseUrl: string | undefined;
+    instanceId: string | undefined;
+    token: string | undefined;
+  },
+): Promise<{
+  name: string | undefined;
+  baseUrl: string | undefined;
+  instanceId: string | undefined;
+  token: string | undefined;
+}> {
+  let { name, baseUrl, instanceId, token } = current;
+  if (!name) {
+    const answer = (await ctx.prompt.question('Channel name [default]: ')).trim();
+    name = answer || 'default';
+  }
+  if (!baseUrl) {
+    const answer = (
+      await ctx.prompt.question(
+        'Host: (1) live https://api.1msg.io  (2) sandbox https://sandbox.1msg.io [1]: ',
+      )
+    ).trim();
+    baseUrl = hostFromAnswer(answer);
+  }
+  if (!instanceId) {
+    instanceId = (await ctx.prompt.question('Instance id: ')).trim() || envInstanceId(ctx);
+  }
+  if (!token) {
+    token = (await ctx.prompt.hidden('Token: ')).trim() || envToken(ctx);
+  }
+  return { name, baseUrl, instanceId, token };
+}
+
 /** Resolve missing channel credentials interactively when allowed and validate required fields before persistence or verification. */
 async function promptChannel(
   ctx: CliContext,
@@ -86,26 +133,12 @@ async function promptChannel(
   let token = await maybeToken(ctx, opts);
 
   if (interactive) {
-    if (!name) {
-      const answer = (await ctx.prompt.question('Channel name [default]: ')).trim();
-      name = answer || 'default';
-    }
-    if (!baseUrl) {
-      const answer = (
-        await ctx.prompt.question(
-          'Host: (1) live https://api.1msg.io  (2) sandbox https://sandbox.1msg.io [1]: ',
-        )
-      ).trim();
-      if (answer === '2' || /sandbox/i.test(answer)) baseUrl = 'https://sandbox.1msg.io';
-      else if (answer && answer !== '1') baseUrl = answer;
-      else baseUrl = 'https://api.1msg.io';
-    }
-    if (!instanceId) {
-      instanceId = (await ctx.prompt.question('Instance id: ')).trim() || envInstanceId(ctx);
-    }
-    if (!token) {
-      token = (await ctx.prompt.hidden('Token: ')).trim() || envToken(ctx);
-    }
+    ({ name, baseUrl, instanceId, token } = await promptMissingChannel(ctx, {
+      name,
+      baseUrl,
+      instanceId,
+      token,
+    }));
   }
 
   name = name || 'default';
