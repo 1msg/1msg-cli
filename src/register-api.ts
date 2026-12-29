@@ -6,6 +6,7 @@ import type { CliContext } from './context';
 
 import { API_OPERATIONS } from './api-operations.generated';
 import { applyCommon, wrap } from './command-binding';
+import { OPERATION_COMMANDS, SKIPPED_OPERATION_IDS } from './commands';
 import { UsageError } from './errors';
 import { printApiResult, withClient } from './execute';
 import { globalsFrom, missingSubcommand } from './local';
@@ -75,6 +76,17 @@ export function registerApi(
   operations: readonly ApiOperation[] = API_OPERATIONS,
 ): void {
   if (!operations.length) return;
+  if (operations === API_OPERATIONS) {
+    /** The published fallback catalog must not repeat a hand-written or skipped operation. */
+    for (const operation of operations) {
+      if (
+        OPERATION_COMMANDS[operation.operationId] ||
+        (SKIPPED_OPERATION_IDS as readonly string[]).includes(operation.operationId)
+      ) {
+        throw new Error(`fallback catalog includes ${operation.operationId}`);
+      }
+    }
+  }
   const root = applyCommon(program.command('api'), ctx, 'api');
   root.action(wrap(() => missingSubcommand(ctx, 'api')));
   for (const operation of operations) {
